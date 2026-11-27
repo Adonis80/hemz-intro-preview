@@ -1,0 +1,590 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#08090a">
+<meta name="description" content="Play three Hemz OS startup animations and try the tap-to-sign-in transition.">
+<meta name="robots" content="noindex, nofollow">
+<title>Hemz OS · Reworked Startup Intros</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --ground: #08090a;
+    --ink: #fffdf7;
+    --muted: #b3afaa;
+    --line: #ffffff26;
+    --exit: 240ms;
+    font: 16px system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: var(--ink); background: var(--ground); }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible { outline: 2px solid var(--ink); outline-offset: -5px; }
+  [hidden] { display: none !important; }
+  main { position: fixed; inset: 0; overflow: hidden; isolation: isolate; }
+  .startup, .door { position: absolute; inset: 0; }
+  .startup { background: var(--ground); z-index: 1; }
+  .startup.leaving { animation: leave var(--exit) ease-out both; pointer-events: none; }
+  .door.arriving { animation: arrive var(--exit) ease-out both; }
+  @keyframes leave { 0% { opacity: 1; } 38% { opacity: 0; } 100% { opacity: 0; } }
+  @keyframes arrive {
+    0%, 32% { opacity: 0; transform: scale(.985); filter: blur(4px); }
+    100% { opacity: 1; transform: scale(1); filter: blur(0); }
+  }
+  .stage, .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .stage { border: 0; padding: 0; background: var(--ground); text-align: center; touch-action: manipulation; }
+  .stage canvas, .fallback, .brand, .prompt { pointer-events: none; }
+  .stage canvas { display: none; }
+  .stage.rendered canvas { display: block; }
+  .fallback {
+    position: absolute; top: 42%; left: 50%; transform: translate(-50%, -50%);
+    font-size: min(49vw, 44vh); font-weight: 780; line-height: .8;
+    color: #dddad0; text-shadow: 0 0 42px #faf0d045;
+  }
+  .stage.rendered .fallback { display: none; }
+  .brand {
+    position: absolute; top: 70%; left: 50%; width: max-content; max-width: 100%; margin: 0; transform: translateX(-50%);
+    font-size: clamp(1.45rem, 4.9vw, 2.2rem); line-height: 1.1;
+    font-weight: 570; letter-spacing: .22em; text-indent: .22em;
+    text-shadow: 0 0 20px #000, 0 0 32px #000;
+  }
+  .stage.rendered .brand {
+    opacity: var(--word-opacity, 1);
+    transform: translate(-50%, var(--word-offset, 0px));
+    clip-path: inset(0 var(--word-right, 0%) 0 0);
+  }
+  .prompt {
+    position: absolute; bottom: max(96px, calc(env(safe-area-inset-bottom) + 84px));
+    left: 0; right: 0; color: #d5d1cb; font-size: .78rem; letter-spacing: .15em;
+    text-transform: uppercase;
+  }
+  .preview-controls {
+    position: absolute; z-index: 2; top: max(10px, env(safe-area-inset-top)); left: 12px; right: 12px;
+    display: flex; justify-content: space-between; gap: 12px; pointer-events: none;
+  }
+  .preview-controls a, .preview-controls button {
+    display: grid; place-items: center; min-height: 44px; padding: 0 10px;
+    border: 1px solid transparent; border-radius: 2px; background: #08090ab3;
+    color: #d5d1cb; text-decoration: underline; text-underline-offset: .2em;
+    font-size: .875rem; pointer-events: auto;
+  }
+  .preview-controls a:focus-visible, .preview-controls button:focus-visible {
+    outline: 2px solid var(--ink); outline-offset: -2px;
+  }
+  .choices {
+    display: flex; justify-content: center; position: absolute; z-index: 2;
+    bottom: max(14px, env(safe-area-inset-bottom)); left: 50%;
+    transform: translateX(-50%); width: max-content; max-width: calc(100% - 16px);
+    padding: 3px; gap: 2px; border: 1px solid var(--line); background: #101114;
+  }
+  .choices button {
+    min-height: 44px; border: 1px solid transparent; border-radius: 2px;
+    background: transparent; color: var(--muted); padding: 0 clamp(6px, 2.1vw, 16px);
+    font-size: .76rem; min-width: 0; overflow-wrap: anywhere;
+  }
+  .choices button[aria-pressed="true"] { color: var(--ink); background: #ffffff12; border-color: var(--line); }
+  .door { display: grid; place-items: center; padding: 20px; text-align: center; }
+  .door-main { width: min(100%, 340px); }
+  .door-brand { margin: 0 0 18px; font-size: .8rem; text-transform: uppercase; letter-spacing: .25em; color: var(--muted); }
+  h1 { font-size: 2rem; font-weight: 560; margin: 0; }
+  .door-note { margin: 12px 0 18px; color: var(--muted); }
+  .pin { display: flex; justify-content: center; gap: 8px; margin: 0 0 24px; }
+  .pin span { width: 42px; height: 48px; border: 1px solid var(--line); border-radius: 2px; }
+  .replay { min-height: 44px; padding: 0 18px; border: 1px solid var(--line); border-radius: 2px; background: transparent; }
+  @media (max-height: 540px) {
+    .brand { top: 65%; font-size: 1.3rem; }
+    .prompt { bottom: max(67px, calc(env(safe-area-inset-bottom) + 57px)); }
+    .choices { bottom: max(5px, env(safe-area-inset-bottom)); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .startup.leaving, .door.arriving { animation: none; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <section class="door" id="door" hidden inert aria-labelledby="login-title">
+    <div class="door-main">
+      <p class="door-brand">Hemz OS</p>
+      <h1 id="login-title" tabindex="-1">Sign in</h1>
+      <p class="door-note">Shop PIN · Login preview</p>
+      <div class="pin" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+      <button class="replay" id="replay" type="button">Replay intro</button>
+    </div>
+  </section>
+  <section class="startup" id="startup" aria-label="Hemz OS startup">
+    <button class="stage" id="stage" type="button" aria-label="Open the Hemz OS login preview">
+      <canvas id="film" aria-hidden="true"></canvas>
+      <span class="fallback" aria-hidden="true">H</span>
+      <span class="brand">Hemz OS</span>
+      <span class="prompt">Tap to enter</span>
+    </button>
+    <div class="preview-controls">
+      <button id="restart" type="button" hidden>Replay animation</button>
+    </div>
+    <nav class="choices" aria-label="Intro concepts" hidden>
+      <button type="button" data-scene="0" aria-pressed="true">Woven Light</button>
+      <button type="button" data-scene="1" aria-pressed="false">Black Glass</button>
+      <button type="button" data-scene="2" aria-pressed="false">The Aperture</button>
+    </nav>
+  </section>
+</main>
+<script id="cinema">
+const ground = '#08090a';
+const scenes = ['Woven Light', 'Black Glass', 'The Aperture'];
+const timing = [
+  {end:4.65, wordStart:3.13, wordEnd:4.04},
+  {end:4.8, wordStart:3.22, wordEnd:4.19},
+  {end:5.15, wordStart:3.64, wordEnd:4.57}
+];
+const hShape = [
+  [-1.46,-1.52],[-.61,-1.52],[-.61,-.37],[.61,-.37],[.61,-1.52],[1.46,-1.52],
+  [1.46,1.52],[.61,1.52],[.61,.37],[-.61,.37],[-.61,1.52],[-1.46,1.52]
+];
+const mix = (a, b, t) => a + (b - a) * t;
+const range = (t, a, b) => Math.max(0, Math.min(1, (t - a) / (b - a)));
+const soft = (t, a, b) => { const u = range(t,a,b); return u*u*(3 - 2*u); };
+const color = (rgb, a) => 'rgba(' + rgb.join(',') + ',' + Math.max(0, Math.min(1, a)) + ')';
+const gold = [255, 173, 101];
+const ice = [124, 209, 224];
+const violet = [151, 137, 255];
+const pearl = [249, 240, 221];
+
+let seed = 137;
+function random() {
+  seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+  return seed / 4294967296;
+}
+const dust = Array.from({length: 118}, () => [random(),random(),random(),random()]);
+const grain = dust.flatMap(() => Array.from({length: 9}, () => [random(),random(),random(),random()]));
+
+function glow(c, x, y, radius, rgb, opacity, squash = 1) {
+  if (radius <= 0 || opacity <= 0) return;
+  c.save();
+  c.translate(x, y);
+  c.scale(1, squash);
+  const light = c.createRadialGradient(0,0,0,0,0,radius);
+  light.addColorStop(0, color(rgb, opacity));
+  light.addColorStop(.25, color(rgb,opacity*.49));
+  light.addColorStop(.65, color(rgb,opacity*.13));
+  light.addColorStop(1, color(rgb,0));
+  c.fillStyle = light;
+  c.fillRect(-radius,-radius,radius*2,radius*2);
+  c.restore();
+}
+
+function polygon(c, points) {
+  c.beginPath();
+  points.forEach(([x,y], i) => i === 0 ? c.moveTo(x,y) : c.lineTo(x,y));
+  c.closePath();
+}
+
+function line(c, x1, y1, x2, y2, stroke, width) {
+  c.beginPath();
+  c.moveTo(x1,y1);
+  c.lineTo(x2,y2);
+  c.strokeStyle = stroke;
+  c.lineWidth = width;
+  c.stroke();
+}
+
+function camera(cx, cy, scale, yaw, pitch, roll, offset = 0) {
+  const sy = Math.sin(yaw), cyaw = Math.cos(yaw);
+  const sp = Math.sin(pitch), cp = Math.cos(pitch);
+  const sr = Math.sin(roll), cr = Math.cos(roll);
+  return (x, y, z = 0) => {
+    const rx = cyaw*x + sy*z;
+    const rz = cyaw*z - sy*x;
+    const ry = cp*y - sp*rz;
+    const depth = cp*rz + sp*y + offset;
+    const perspective = 5.8 / Math.max(1.8,5.8 + depth);
+    return [cx + (cr*rx - sr*ry)*scale*perspective,
+            cy + (sr*rx + cr*ry)*scale*perspective, depth];
+  };
+}
+
+function atmosphere(c, w, h, x, y, size, rgb, t, energy) {
+  c.fillStyle = ground;
+  c.fillRect(0,0,w,h);
+  glow(c,x,y,size*5.4,rgb,.135*energy,.78);
+  glow(c,x,y+size*.18,size*3.2,rgb,.12*energy,.6);
+  glow(c,x,y+size*2.75,size*3.3,rgb,.08*energy,.18);
+  for (const [a,b,r,k] of grain) {
+    c.fillStyle = r > .53 ? 'rgba(255,255,255,.038)' : 'rgba(0,0,0,.18)';
+    c.fillRect(Math.floor(a*w),Math.floor(b*h),k>.89?2:1,1);
+  }
+  for (const [a,b,r,k] of dust) {
+    const px = (a-.5)*Math.min(w,size*10)+x + (r-.5)*t*size*.13;
+    const py = (b-.5)*Math.min(h,size*8)+y - r*t*size*.07;
+    c.fillStyle = color(r > .35 ? rgb : pearl, (.045+r*r*.45)*energy);
+    c.beginPath();
+    c.arc(px,py,Math.max(.28,(.26+r*r)*size/120),0,Math.PI*2);
+    c.fill();
+  }
+}
+
+function lens(c,x,y,size,rgb,amount) {
+  if (amount < .015) return;
+  glow(c,x,y,size*.56,rgb,.56*amount,.55);
+  glow(c,x,y,size*.21,pearl,.75*amount,.65);
+  const shine = c.createLinearGradient(x-size*2.2,y,x+size*2.2,y);
+  shine.addColorStop(0,color(rgb,0));
+  shine.addColorStop(.42,color(rgb,.08*amount));
+  shine.addColorStop(.5,color(pearl,.87*amount));
+  shine.addColorStop(.57,color(rgb,.19*amount));
+  shine.addColorStop(1,color(rgb,0));
+  line(c,x-size*2.2,y,x+size*2.2,y,shine,Math.max(1,size*.013));
+}
+
+function weave(c, w, h, x, y, s, t) {
+  const gathered = soft(t,.68,2.47);
+  const seated = soft(t,2.72,4.4);
+  const sideBloom = soft(t,.12,1.16);
+  atmosphere(c,w,h,x,y,s,gold,t*.65,.42+.52*sideBloom-.12*seated);
+  const spin = camera(x,y,s*mix(1.09,1,seated),mix(-.61,-.16,gathered),mix(.15,-.045,gathered),mix(-.14,-.024,gathered));
+
+  // The two loose bundles align first. The crossbar follows them left to right.
+  for (let band=0; band<3; band++) {
+    const cross=band===2;
+    const count=cross ? 19 : 24;
+    for (let strand=0; strand<count; strand++) {
+      const f=strand/(count-1);
+      const phase=f*7.5+band*2.36;
+      const offset=band===1 ? .21 : 0;
+      const visible=cross
+        ? soft(t,1.9+f*.35,2.18+f*.46)
+        : soft(t,.11+offset+f*.33,.66+offset+f*.44);
+      if (visible < .005) continue;
+      const extent=cross
+        ? soft(t,1.98+f*.23,2.96+f*.26)
+        : soft(t,.07+offset+f*.21,1.19+offset+f*.31);
+      const travel=cross
+        ? 1-soft(t,2.2+f*.12,3.15+f*.22)
+        : 1-soft(t,.79+offset+f*.25,2.16+offset+f*.21);
+      const direction=band===0 ? -1 : 1;
+      c.beginPath();
+      for (let step=0; step<=40; step++) {
+        const u=(step/40)*extent;
+        const axial=band===1 ? 1-u : u;
+        const wave=(u-.5)*5.8+phase;
+        const freedom=Math.sin(u*Math.PI);
+        const px=cross
+          ? mix(-1.06,1.07,u)+travel*Math.cos(wave)*freedom*.34
+          : direction*1.035+(f-.5)*.8+travel*(Math.sin(wave)*(.56+u*.9)+direction*(.72-u*.5))+Math.sin(u*9+phase)*.04;
+        const py=cross
+          ? (f-.5)*.59+travel*Math.sin(wave)*freedom*.83+Math.sin(u*9+phase)*.029
+          : mix(-1.51,1.51,axial)+travel*Math.cos(wave)*.49;
+        const pz=Math.cos(u*(cross ? 15 : 11)+phase)*(.085+travel*.85)+Math.sin(f*Math.PI)*.19-.08;
+        const [qx,qy]=spin(px,py,pz);
+        if (step===0) c.moveTo(qx,qy); else c.lineTo(qx,qy);
+      }
+      const grad = c.createLinearGradient(x-s*.9,y-s*1.78,x+s*.75,y+s*1.8);
+      const accent=strand%5===0 ? pearl : gold;
+      const strength=(.43+.56*Math.pow(Math.cos(phase),2))*visible;
+      grad.addColorStop(0,color(accent,strength*.84));
+      grad.addColorStop(.33,color([154,82,46],strength*.88));
+      grad.addColorStop(.51,color(gold,strength*.92));
+      grad.addColorStop(.66,color(pearl,strength*.83));
+      grad.addColorStop(.84,color([232,138,68],strength*.92));
+      grad.addColorStop(1,color([153,62,31],strength*.66));
+      if (strand%4===0) {
+        c.strokeStyle=color(gold,.15*visible);
+        c.lineWidth=s*.05;
+        c.stroke();
+      }
+      c.strokeStyle=grad;
+      c.lineWidth=Math.max(.52,s*(strand%5===0 ? .015 : .0098));
+      c.stroke();
+    }
+  }
+
+  const stitch=soft(t,2.16,2.95);
+  const stitchLight=soft(t,2.12,2.33)*(1-soft(t,2.98,3.43));
+  const [tipX,tipY]=spin(mix(-1.05,1.03,stitch),-.03,-.24);
+  const [lockX,lockY]=spin(1.035,-.04,-.21);
+  lens(c,tipX,tipY,s,gold,.26*stitchLight);
+  glow(c,tipX,tipY,s*.21,pearl,.71*stitchLight,.72);
+  lens(c,lockX,lockY,s,gold,.65*soft(t,2.93,3.14)*(1-soft(t,3.15,3.74)));
+  glow(c,x,y,s*.93,gold,.11*gathered+.10*seated,.48);
+}
+
+function edges(c, outer, inner, rgb, brightness) {
+  for(let i=0;i<outer.length;i++) {
+    const j = (i+1)%outer.length;
+    polygon(c,[outer[i],outer[j],inner[j],inner[i]]);
+    const topFacing = hShape[j][0] > hShape[i][0];
+    const leftFacing = hShape[j][1] < hShape[i][1];
+    const k = topFacing ? .55 : leftFacing ? .28 : .12;
+    c.fillStyle = color(rgb,k*brightness);
+    c.fill();
+    line(c,outer[i][0],outer[i][1],outer[j][0],outer[j][1],color(rgb,k*brightness),1);
+  }
+}
+
+function glass(c, w, h, x, y, s, t) {
+  const edgeLight=soft(t,.08,.78);
+  const reveal=soft(t,.58,2.84);
+  const seated=soft(t,2.49,4.35);
+  const scan=soft(t,1.16,3.46);
+  const pulse=soft(t,1.17,1.75)*(1-soft(t,2.86,3.63));
+  atmosphere(c,w,h,x,y,s,ice,t*.56,.27+.51*edgeLight);
+  const p=camera(x+s*.21*(1-reveal),y-s*.14*(1-reveal),s*mix(.84,1,reveal),mix(-1.41,-.16,reveal),mix(.2,.07,seated),mix(-.145,-.025,reveal));
+  const xray=x+s*mix(-2.04,2.45,scan);
+  glow(c,xray,y-s*.2,s*2.7,ice,.16*pulse,.69);
+  c.save();
+  c.globalAlpha=.06+.93*edgeLight;
+  const back = hShape.map(([a,b]) => p(a,b,.62));
+  const side = hShape.map(([a,b]) => p(a,b,-.19));
+  const rim = hShape.map(([a,b]) => p(a,b,-.31));
+  const trim = [
+    [-1.38,-1.44],[-.69,-1.44],[-.69,-.29],[.69,-.29],[.69,-1.44],[1.38,-1.44],
+    [1.38,1.44],[.69,1.44],[.69,.29],[-.69,.29],[-.69,1.44],[-1.38,1.44]
+  ].map(([a,b])=>p(a,b,-.38));
+  const facets = hShape.map((_,i)=>{
+    const j=(i+1)%hShape.length;
+    return {i,j,depth:(back[i][2]+back[j][2]+side[i][2]+side[j][2])/4};
+  }).sort((a,b)=>b.depth-a.depth);
+  for (const {i,j} of facets) {
+    const edge = c.createLinearGradient(side[i][0],side[i][1],back[j][0],back[j][1]);
+    edge.addColorStop(0,i%2===0?'#426775':'#21383e');
+    edge.addColorStop(.22,i%2===0?'#142b34':'#0c1318');
+    edge.addColorStop(.83,'#0b161d');
+    edge.addColorStop(1,'#30454b');
+    polygon(c,[back[i],back[j],side[j],side[i]]);
+    c.fillStyle=edge;
+    c.fill();
+    line(c,back[i][0],back[i][1],back[j][0],back[j][1],color(ice,.19),1);
+  }
+  polygon(c,rim);
+  c.fillStyle = '#101a23';
+  c.fill();
+  line(c,side[0][0],side[0][1],rim[0][0],rim[0][1],color(ice,.35),1);
+  edges(c,rim,trim,ice,.75+.7*reveal);
+  polygon(c,trim);
+  c.save();
+  c.clip();
+  const face = c.createLinearGradient(x-s*1.4,y-s*1.63,x+s*.9,y+s*1.35);
+  face.addColorStop(0,'#98b4b9');
+  face.addColorStop(.19,'#304f5e');
+  face.addColorStop(.385,'#0c1823');
+  face.addColorStop(.51,'#172936');
+  face.addColorStop(.55,'#41616b');
+  face.addColorStop(.568,'#203947');
+  face.addColorStop(.72,'#101f2d');
+  face.addColorStop(.907,'#1e3942');
+  face.addColorStop(1,'#4d6670');
+  c.fillStyle=face;
+  c.fillRect(0,0,w,h);
+  const strip = c.createLinearGradient(xray-s,y-s*.3,xray+s,y+s*.3);
+  strip.addColorStop(0,color(ice,0));
+  strip.addColorStop(.42,color(ice,.015));
+  strip.addColorStop(.48,color(ice,.31*pulse));
+  strip.addColorStop(.5,color(pearl,.74*pulse));
+  strip.addColorStop(.533,color(ice,.19*pulse));
+  strip.addColorStop(.75,color(ice,0));
+  c.globalCompositeOperation = 'screen';
+  c.fillStyle=strip;
+  c.fillRect(0,0,w,h);
+  glow(c,x-s*.8,y-s*1.42,s*1.35,pearl,.16+.29*reveal,.34);
+  glow(c,x+s*1.09,y+s*1.33,s*.76,ice,.07+.21*seated,.69);
+  for (let i=0; i<19; i++) {
+    const by=y+s*(-1.8+i*.19);
+    line(c,x-s*2,by,x+s*2,by-s*.69,color(ice,i%3===0?.053:.025),.8);
+  }
+  c.restore();
+  polygon(c,trim);
+  c.strokeStyle = color(ice,.27);
+  c.lineWidth = Math.max(.8,s*.008);
+  c.stroke();
+  c.restore();
+  const tip=p(-1.46,-1.52,-.32);
+  const upperGlint=soft(t,.14,.58)*(1-soft(t,.73,1.38));
+  lens(c,tip[0],tip[1],s,ice,.53*upperGlint+.15*seated);
+  const lastEdge=p(1.46,.79,-.33);
+  lens(c,lastEdge[0],lastEdge[1],s,ice,.45*soft(t,2.59,2.94)*(1-soft(t,3.13,3.59)));
+}
+
+function aperture(c,w,h,x,y,s,t) {
+  const firstLight=soft(t,.1,.77);
+  const flight=soft(t,.55,3.19);
+  const emerge=soft(t,2.44,3.46);
+  const settled=soft(t,3.37,4.67);
+  atmosphere(c,w,h,x,y,s,violet,t*.62,.36+.57*firstLight-.28*settled);
+
+  const travel=flight*8.6;
+  const yaw=mix(.37,-.115,flight);
+  const pitch=mix(-.21,.035,flight);
+  const roll=mix(.30,-.025,flight);
+  const originX=x+s*.36*(1-flight);
+  const originY=y-s*.19*(1-flight);
+  const tunnel=firstLight*(1-soft(t,2.9,3.88));
+  const far=camera(originX,originY,s,yaw,pitch,roll,14-travel);
+  const near=camera(originX,originY,s,yaw,pitch,roll,-2.7-travel);
+  for (const [a,b] of hShape) {
+    const start=far(a*1.24,b*1.24);
+    const stop=near(a*1.24,b*1.24);
+    line(c,start[0],start[1],stop[0],stop[1],color(violet,.165*tunnel),Math.max(.6,s*.008));
+  }
+
+  // The near ribs pass the viewer, then the lit aperture resolves into the mark.
+  for (let i=0; i<11; i++) {
+    const depth=15-i*1.48-travel;
+    const lit=soft(t,.16+i*.039,.62+i*.079);
+    const edge=(1-soft(t,3.0,3.91))*soft(depth,-4.8,-2.8)*lit;
+    if (edge<.008) continue;
+    const p=camera(originX,originY,s,yaw,pitch,roll+i*.018*(1-flight),depth);
+    const ring=hShape.map(([a,b])=>p(a*1.26,b*1.26));
+    const rim=hShape.map(([a,b])=>p(a*1.26,b*1.26,.125));
+    for (const k of [0,4,5,6,10,11]) {
+      const j=(k+1)%hShape.length;
+      polygon(c,[ring[k],ring[j],rim[j],rim[k]]);
+      c.fillStyle=color([85,69,192],.33*edge);
+      c.fill();
+    }
+    polygon(c,ring);
+    c.strokeStyle=color(violet,.15*edge);
+    c.lineWidth=s*.052;
+    c.stroke();
+    c.strokeStyle=color(i%3===0 ? [224,211,255] : [154,134,255],(.32+.039*i)*edge);
+    c.lineWidth=Math.max(.6,s*(.008+i*.0017));
+    c.stroke();
+  }
+
+  const backlight=soft(t,2.08,2.94)*(1-soft(t,3.18,3.85));
+  const apertureGlow=.15*firstLight+.32*backlight+.04*settled;
+  glow(c,x,y,s*(.69+.64*emerge),violet,apertureGlow,.81);
+  const front=camera(x,y,s*mix(.50,1,emerge),yaw,pitch,roll*.69);
+  const mark=hShape.map(([a,b])=>front(a,b));
+  const depth=hShape.map(([a,b])=>front(a,b,.26));
+  const outline=soft(t,2.18,2.96);
+  edges(c,depth,mark,[137,112,239],emerge*.65);
+  polygon(c,mark);
+  const core=c.createLinearGradient(x+s*.75,y-s*1.43,x-s*.7,y+s*1.43);
+  core.addColorStop(0,color([237,229,252],emerge));
+  core.addColorStop(.32,color([181,164,249],emerge));
+  core.addColorStop(.57,color([104,91,186],emerge));
+  core.addColorStop(.79,color([178,164,241],emerge));
+  core.addColorStop(1,color([94,75,168],emerge));
+  c.fillStyle=core;
+  c.fill();
+  c.strokeStyle=color([233,221,255],outline*(.78-.19*settled));
+  c.lineWidth=Math.max(.65,s*.01);
+  c.stroke();
+  lens(c,x,y,s,violet,backlight*.44);
+}
+
+const sequence=[weave,glass,aperture];
+function wordProgress(index,t) {
+  const {wordStart,wordEnd}=timing[index];
+  return soft(t,wordStart,wordEnd);
+}
+
+function drawScene(c,w,h,index,time) {
+  const t=Math.min(timing[index].end,Math.max(0,time));
+  const s=Math.min(w*.188,h*.132);
+  sequence[index](c,w,h,w*.5,h*.41,s,t);
+}
+</script>
+<script>
+(() => {
+  const stage=document.querySelector('#stage');
+  const canvas=document.querySelector('#film');
+  const brand=document.querySelector('.brand');
+  const startup=document.querySelector('#startup');
+  const door=document.querySelector('#door');
+  const replay=document.querySelector('#replay');
+  const restart=document.querySelector('#restart');
+  const gallery=document.querySelector('.choices');
+  const title=document.querySelector('#login-title');
+  const choices=[...document.querySelectorAll('[data-scene]')];
+  const motion=matchMedia('(prefers-reduced-motion: reduce)');
+  const ctx=canvas.getContext('2d',{alpha:false});
+  let index=0, frame=0, elapsed=0, previous=null, exitTimer=0, leaving=false;
+
+  function render(now) {
+    frame=0;
+    if (document.hidden) return;
+    const end=timing[index].end;
+    if (previous !== null) elapsed=Math.min(end,elapsed+(now-previous)/1000);
+    previous=now;
+    const time=motion.matches ? end : elapsed;
+    drawScene(ctx,canvas.width,canvas.height,index,time);
+    const word=wordProgress(index,time);
+    brand.style.setProperty('--word-offset', (index===2 ? 12*(1-word) : 5*(1-word))+'px');
+    brand.style.setProperty('--word-opacity',String(word));
+    brand.style.setProperty('--word-right',(index===1 ? 100*(1-word) : 0)+'%');
+    stage.classList.add('rendered');
+    if (time<end) frame=requestAnimationFrame(render);
+  }
+
+  function sizeAndPaint() {
+    if (!ctx || startup.hidden || leaving) return;
+    cancelAnimationFrame(frame);
+    previous=null;
+    if (document.hidden) return;
+    const width=stage.clientWidth, height=stage.clientHeight;
+    const ratio=Math.min(devicePixelRatio || 1,3,2400/Math.max(width,height));
+    canvas.width=Math.max(1,Math.round(width*ratio));
+    canvas.height=Math.max(1,Math.round(height*ratio));
+    render(performance.now());
+  }
+
+  function play(next) {
+    index=next;
+    elapsed=0;
+    choices.forEach((choice,i)=>choice.setAttribute('aria-pressed',String(i===index)));
+    sizeAndPaint();
+  }
+
+  function finishEntry() {
+    startup.hidden=true;
+    startup.classList.remove('leaving');
+    door.classList.remove('arriving');
+    title.focus({preventScroll:true});
+  }
+
+  stage.addEventListener('click',() => {
+    if (leaving) return;
+    leaving=true;
+    cancelAnimationFrame(frame);
+    startup.inert=true;
+    door.hidden=false;
+    door.inert=false;
+    if (motion.matches) {
+      finishEntry();
+    } else {
+      startup.classList.add('leaving');
+      door.classList.add('arriving');
+      exitTimer=window.setTimeout(finishEntry,240);
+    }
+  });
+
+  replay.addEventListener('click',() => {
+    window.clearTimeout(exitTimer);
+    door.hidden=true;
+    door.inert=true;
+    door.classList.remove('arriving');
+    startup.hidden=false;
+    startup.inert=false;
+    startup.classList.remove('leaving');
+    leaving=false;
+    play(index);
+    stage.focus({preventScroll:true});
+  });
+
+  choices.forEach((choice,i)=>choice.addEventListener('click',()=>play(i)));
+  restart.addEventListener('click',()=>play(index));
+  if (ctx) {
+    gallery.hidden=false;
+    restart.hidden=false;
+  }
+  window.addEventListener('resize',sizeAndPaint);
+  document.addEventListener('visibilitychange',sizeAndPaint);
+  motion.addEventListener('change',sizeAndPaint);
+  // The HTML mark and enter button paint before canvas setup.
+  requestAnimationFrame(sizeAndPaint);
+})();
+</script>
+</body>
+</html>
